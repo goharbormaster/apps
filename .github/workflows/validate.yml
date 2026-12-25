@@ -1,0 +1,32 @@
+name: Validate catalog
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  yaml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Validate apps.yaml
+        run: |
+          pip install pyyaml
+          python - <<'PY'
+          import sys
+          import yaml
+
+          data = yaml.safe_load(open("apps.yaml", encoding="utf-8"))
+          apps = (data or {}).get("apps") or []
+          ids = [a.get("id") for a in apps]
+          dupes = sorted({i for i in ids if ids.count(i) > 1})
+          if dupes:
+              sys.exit(f"duplicate app ids: {dupes}")
+          missing = [a.get("id") or "<no id>" for a in apps if not a.get("id") or not a.get("name")]
+          if missing:
+              sys.exit(f"apps missing id/name: {missing}")
+          print(f"{len(apps)} apps OK")
+          PY
