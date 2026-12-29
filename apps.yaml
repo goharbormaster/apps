@@ -1,4 +1,38 @@
 apps:
+  - id: amd-device-metrics-exporter
+    name: AMD Device Metrics Exporter
+    version: Official Helm Chart
+    category: AI & GPU
+    type: helm
+    description: AMD Device Metrics Exporter - exports per-GPU utilization, memory, temperature and power as Prometheus metrics for the HarborMaster GPU telemetry card.
+    defaultNamespace: amd-device-metrics-exporter
+    suggests:
+      - prometheus
+    helmRepoName: amd-device-metrics-exporter
+    helmRepoURL: https://rocm.github.io/device-metrics-exporter
+    helmChart: amd-device-metrics-exporter/device-metrics-exporter-charts
+    iconURL: https://github.com/ROCm.png?size=512
+    iconColor: "#ED1C24"
+    readme: |
+      # AMD Device Metrics Exporter
+
+      **AMD Device Metrics Exporter** is AMD's GPU telemetry collector: it reads Instinct GPU counters through the ROCm/amdsmi stack and serves them as Prometheus metrics, which HarborMaster scrapes through the apiserver pod proxy for the cluster GPU telemetry card.
+
+      ## Good to know
+
+      - Installed automatically as a requirement of the **AMD GPU Operator** entry; no separate GPU operator selection is needed.
+      - Requires the AMD device plugin (`amd.com/gpu`) to be running on the GPU nodes.
+      - Serves utilization, memory used/total, temperature and power; HarborMaster normalizes them alongside NVIDIA DCGM and Intel XPUM samples.
+
+      ## Package Details
+
+      * **Category:** `AI & GPU`
+      * **Type:** `helm`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `amd-device-metrics-exporter`
+      * **Helm repository:** `https://rocm.github.io/device-metrics-exporter`
+      * **Helm chart:** `amd-device-metrics-exporter/device-metrics-exporter-charts`
+
   - id: amd-gpu-operator
     name: AMD GPU Operator
     version: Official Helm Chart
@@ -6,6 +40,8 @@ apps:
     type: gpu
     description: AMD GPU Operator - manages the AMD GPU driver, KMM modules, node feature discovery and the AMD device plugin for Instinct accelerators.
     defaultNamespace: amd-gpu-operator
+    requires:
+      - amd-device-metrics-exporter
     suggests:
       - prometheus
     helmRepoName: amd-gpu-operator
@@ -901,6 +937,41 @@ apps:
       * **Default namespace:** `csi-driver-smb`
       * **Helm repository:** `https://raw.githubusercontent.com/kubernetes-csi/csi-driver-smb/master/charts`
       * **Helm chart:** `csi-driver-smb/csi-driver-smb`
+
+  - id: dcgm-exporter
+    name: NVIDIA DCGM Exporter
+    version: Official Helm Chart
+    category: AI & GPU
+    type: helm
+    description: NVIDIA DCGM Exporter - exports per-GPU utilization, memory, temperature, power and SM/tensor activity as Prometheus metrics for the HarborMaster GPU telemetry card.
+    defaultNamespace: dcgm-exporter
+    suggests:
+      - prometheus
+    helmRepoName: dcgm-exporter
+    helmRepoURL: https://nvidia.github.io/dcgm-exporter/helm-charts
+    helmChart: dcgm-exporter/dcgm-exporter
+    iconURL: https://github.com/NVIDIA.png?size=512
+    iconColor: "#76B900"
+    readme: |
+      # NVIDIA DCGM Exporter
+
+      **NVIDIA DCGM Exporter** reads Data Center GPU Manager counters and serves them as Prometheus metrics (`DCGM_FI_DEV_*`), which HarborMaster scrapes through the apiserver pod proxy for the cluster GPU telemetry card.
+
+      ## Good to know
+
+      - Installed automatically as a requirement of the **NVIDIA GPU Operator** entry; no separate GPU operator selection is needed.
+      - Requires the NVIDIA device plugin (`nvidia.com/gpu`) to be running on the GPU nodes.
+      - Serves utilization, memory used/free/total, temperature, power, and SM/tensor activity when profiling fields are enabled; HarborMaster normalizes them alongside AMD device-metrics-exporter and Intel XPUM samples.
+      - The GPU Operator chart can also ship DCGM exporter. Keep one owner per cluster: if the operator's copy is enabled, disable this standalone entry (or the operator's `dcgmExporter`) so each GPU is not scraped twice.
+
+      ## Package Details
+
+      * **Category:** `AI & GPU`
+      * **Type:** `helm`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `dcgm-exporter`
+      * **Helm repository:** `https://nvidia.github.io/dcgm-exporter/helm-charts`
+      * **Helm chart:** `dcgm-exporter/dcgm-exporter`
 
   - id: democratic-csi
     name: Democratic CSI
@@ -3137,7 +3208,7 @@ apps:
       - Installed automatically as a requirement of the **Intel Device Plugins Operator** entry; no GPU operator selection is needed.
       - Requests the GPU plugin monitoring resource (`gpuAccess: plugin`), so the Intel GPU device plugin must be running on the GPU nodes.
       - Serves utilization, memory used/total, temperature and power; HarborMaster normalizes them alongside NVIDIA DCGM and AMD device-metrics-exporter samples.
-      - The NVIDIA GPU Operator already ships DCGM exporter and the AMD GPU Operator ships device-metrics-exporter, so this separate daemon exists only for Intel GPUs.
+      - Each vendor's exporter is a required app of its GPU operator: `dcgm-exporter` for NVIDIA, `amd-device-metrics-exporter` for AMD and this daemon for Intel GPUs.
 
       ## Package Details
 
@@ -3381,6 +3452,8 @@ apps:
     type: gpu
     description: NVIDIA GPU Operator - manages the NVIDIA driver, container toolkit, device plugin, DCGM metrics and node feature discovery for CUDA GPUs.
     defaultNamespace: gpu-operator
+    requires:
+      - dcgm-exporter
     suggests:
       - prometheus
     helmRepoName: nvidia-gpu
