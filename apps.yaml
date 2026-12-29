@@ -3073,6 +3073,7 @@ apps:
     defaultNamespace: intel-device-plugins-operator
     requires:
       - cert-manager
+      - intel-xpumd
     suggests:
       - prometheus
     helmRepoName: intel-gpu
@@ -3094,6 +3095,7 @@ apps:
       ## Good to know
 
       - Needs **cert-manager** for its webhooks; HarborMaster installs it first.
+      - Also pulls in the **Intel XPUM Daemon** (`intel-xpumd`) so GPU telemetry is exported automatically.
       - Install it on clusters whose GPU nodes come from an Intel-capable drydock (`vendor: intel` in the worker pool's GPU section).
       - Only the GPU device is enabled by default. Add `qat`, `dsa`, `iaa`, `sgx`, `npu` or `dlb` under `manager.devices` when that hardware exists.
       - The operator chart ships the CRDs; later upgrades do not update CRDs automatically.
@@ -3107,6 +3109,44 @@ apps:
       * **Default namespace:** `intel-device-plugins-operator`
       * **Helm repository:** `https://intel.github.io/helm-charts`
       * **Helm chart:** `intel-gpu/intel-device-plugins-operator`
+
+  - id: intel-xpumd
+    name: Intel XPUM Daemon
+    version: Official Helm Chart
+    category: AI & GPU
+    type: helm
+    description: Intel XPU Manager daemon - exports Intel GPU utilization, memory, temperature and power metrics for the HarborMaster GPU telemetry card.
+    defaultNamespace: intel-xpumd
+    helmRepoName: intel-xpumd
+    helmRepoURL: oci://ghcr.io/intel/xpumanager/charts
+    helmChart: oci://ghcr.io/intel/xpumanager/charts/xpumd
+    iconURL: https://github.com/intel.png?size=512
+    iconColor: "#0071C5"
+    values: |
+      # Request Intel GPU monitoring access through the GPU device plugin
+      # (gpu.intel.com/monitoring); the Intel device plugins operator
+      # enables the plugin's monitoring resource.
+      gpuAccess: plugin
+    readme: |
+      # Intel XPUM Daemon
+
+      **Intel XPUM Daemon** (xpumd) is Intel's GPU telemetry collector. It reads Intel GPU telemetry through the Level-Zero Sysman API and serves it as Prometheus metrics on port 8080, which HarborMaster scrapes through the apiserver pod proxy for the cluster GPU telemetry card.
+
+      ## Good to know
+
+      - Installed automatically as a requirement of the **Intel Device Plugins Operator** entry; no GPU operator selection is needed.
+      - Requests the GPU plugin monitoring resource (`gpuAccess: plugin`), so the Intel GPU device plugin must be running on the GPU nodes.
+      - Serves utilization, memory used/total, temperature and power; HarborMaster normalizes them alongside NVIDIA DCGM and AMD device-metrics-exporter samples.
+      - The NVIDIA GPU Operator already ships DCGM exporter and the AMD GPU Operator ships device-metrics-exporter, so this separate daemon exists only for Intel GPUs.
+
+      ## Package Details
+
+      * **Category:** `AI & GPU`
+      * **Type:** `helm`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `intel-xpumd`
+      * **Helm repository:** `oci://ghcr.io/intel/xpumanager/charts`
+      * **Helm chart:** `oci://ghcr.io/intel/xpumanager/charts/xpumd`
 
   - id: nats
     name: NATS
