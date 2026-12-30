@@ -1,4 +1,75 @@
 apps:
+  - id: amd-device-metrics-exporter
+    name: AMD Device Metrics Exporter
+    version: Official Helm Chart
+    category: AI & GPU
+    type: helm
+    description: AMD Device Metrics Exporter - exports per-GPU utilization, memory, temperature and power as Prometheus metrics for the HarborMaster GPU telemetry card.
+    defaultNamespace: amd-device-metrics-exporter
+    suggests:
+      - prometheus
+    helmRepoName: amd-device-metrics-exporter
+    helmRepoURL: https://rocm.github.io/device-metrics-exporter
+    helmChart: amd-device-metrics-exporter/device-metrics-exporter-charts
+    iconURL: https://github.com/ROCm.png?size=512
+    iconColor: "#ED1C24"
+    readme: |
+      # AMD Device Metrics Exporter
+
+      **AMD Device Metrics Exporter** is AMD's GPU telemetry collector: it reads Instinct GPU counters through the ROCm/amdsmi stack and serves them as Prometheus metrics, which HarborMaster scrapes through the apiserver pod proxy for the cluster GPU telemetry card.
+
+      ## Good to know
+
+      - Installed automatically as a requirement of the **AMD GPU Operator** entry; no separate GPU operator selection is needed.
+      - Requires the AMD device plugin (`amd.com/gpu`) to be running on the GPU nodes.
+      - Serves utilization, memory used/total, temperature and power; HarborMaster normalizes them alongside NVIDIA DCGM and Intel XPUM samples.
+
+      ## Package Details
+
+      * **Category:** `AI & GPU`
+      * **Type:** `helm`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `amd-device-metrics-exporter`
+      * **Helm repository:** `https://rocm.github.io/device-metrics-exporter`
+      * **Helm chart:** `amd-device-metrics-exporter/device-metrics-exporter-charts`
+
+  - id: amd-gpu-operator
+    name: AMD GPU Operator
+    version: Official Helm Chart
+    category: AI & GPU
+    type: gpu
+    description: AMD GPU Operator - manages the AMD GPU driver, KMM modules, node feature discovery and the AMD device plugin for Instinct accelerators.
+    defaultNamespace: amd-gpu-operator
+    requires:
+      - amd-device-metrics-exporter
+    suggests:
+      - prometheus
+    helmRepoName: amd-gpu-operator
+    helmRepoURL: https://rocm.github.io/gpu-operator
+    helmChart: amd-gpu-operator/gpu-operator-charts
+    iconURL: https://github.com/ROCm.png?size=512
+    iconColor: "#ED1C24"
+    readme: |
+      # AMD GPU Operator
+
+      **AMD GPU Operator** deploys and manages everything an AMD Instinct GPU needs on Kubernetes: the driver (built as KMM kernel modules when needed), node feature discovery, the AMD device plugin that advertises `amd.com/gpu`, and optional metrics export.
+
+      ## Good to know
+
+      - Install it on clusters whose GPU nodes come from an AMD-capable drydock (`vendor: amd` in the worker pool's GPU section).
+      - The operator chart pulls in Node Feature Discovery and KMM as subcharts; they are enabled by default and can be turned off in the values if the cluster already runs them.
+      - Driver installation needs the node kernel headers; the operator picks a matching image. Pre-built images exist for common distributions - check the operator docs for your OS.
+      - GPU workloads request `amd.com/gpu`, so the HarborMaster GPU count/labels line up with what the device plugin advertises.
+
+      ## Package Details
+
+      * **Category:** `AI & GPU`
+      * **Type:** `gpu`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `amd-gpu-operator`
+      * **Helm repository:** `https://rocm.github.io/gpu-operator`
+      * **Helm chart:** `amd-gpu-operator/gpu-operator-charts`
+
   - id: antrea
     name: Antrea
     version: Built-in Core
@@ -867,6 +938,41 @@ apps:
       * **Helm repository:** `https://raw.githubusercontent.com/kubernetes-csi/csi-driver-smb/master/charts`
       * **Helm chart:** `csi-driver-smb/csi-driver-smb`
 
+  - id: dcgm-exporter
+    name: NVIDIA DCGM Exporter
+    version: Official Helm Chart
+    category: AI & GPU
+    type: helm
+    description: NVIDIA DCGM Exporter - exports per-GPU utilization, memory, temperature, power and SM/tensor activity as Prometheus metrics for the HarborMaster GPU telemetry card.
+    defaultNamespace: dcgm-exporter
+    suggests:
+      - prometheus
+    helmRepoName: dcgm-exporter
+    helmRepoURL: https://nvidia.github.io/dcgm-exporter/helm-charts
+    helmChart: dcgm-exporter/dcgm-exporter
+    iconURL: https://github.com/NVIDIA.png?size=512
+    iconColor: "#76B900"
+    readme: |
+      # NVIDIA DCGM Exporter
+
+      **NVIDIA DCGM Exporter** reads Data Center GPU Manager counters and serves them as Prometheus metrics (`DCGM_FI_DEV_*`), which HarborMaster scrapes through the apiserver pod proxy for the cluster GPU telemetry card.
+
+      ## Good to know
+
+      - Installed automatically as a requirement of the **NVIDIA GPU Operator** entry; no separate GPU operator selection is needed.
+      - Requires the NVIDIA device plugin (`nvidia.com/gpu`) to be running on the GPU nodes.
+      - Serves utilization, memory used/free/total, temperature, power, and SM/tensor activity when profiling fields are enabled; HarborMaster normalizes them alongside AMD device-metrics-exporter and Intel XPUM samples.
+      - The GPU Operator chart can also ship DCGM exporter. Keep one owner per cluster: if the operator's copy is enabled, disable this standalone entry (or the operator's `dcgmExporter`) so each GPU is not scraped twice.
+
+      ## Package Details
+
+      * **Category:** `AI & GPU`
+      * **Type:** `helm`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `dcgm-exporter`
+      * **Helm repository:** `https://nvidia.github.io/dcgm-exporter/helm-charts`
+      * **Helm chart:** `dcgm-exporter/dcgm-exporter`
+
   - id: democratic-csi
     name: Democratic CSI
     version: Official Helm Chart
@@ -1702,6 +1808,42 @@ apps:
       * **Helm repository:** `https://grafana.github.io/helm-charts`
       * **Helm chart:** `grafana/grafana`
 
+  - id: hami
+    name: HAMi
+    version: Official Helm Chart
+    category: AI & GPU
+    type: helm
+    description: Heterogeneous GPU virtualization - shares accelerators across Pods with memory and compute limits, using CDI, a device plugin and an admission webhook.
+    defaultNamespace: kube-system
+    suggests:
+      - node-feature-discovery
+      - prometheus
+    helmRepoName: hami
+    helmRepoURL: https://project-hami.github.io/HAMi
+    helmChart: hami/hami
+    iconURL: https://github.com/Project-HAMi.png?size=512
+    iconColor: "#326CE5"
+    readme: |
+      # HAMi
+
+      **HAMi** (Heterogeneous AI Computing Virtualization Middleware) lets several Pods share one physical GPU. A device plugin advertises virtual devices, an admission webhook injects the assignment, and a scheduler extender (or a full kube-scheduler) places the Pod.
+
+      ## Good to know
+
+      - Supports NVIDIA, AMD, Intel, Ascend and other vendors through the same virtual-device model; enable only the device plugins your drydock actually provides.
+      - Uses CDI (Container Device Interface) to hand devices to containers - the chart installs the CDI spec and runtime hooks.
+      - It ships its own scheduler and, by default, takes over GPU Pods that use the default scheduler. Disable `scheduler.kubeScheduler.enabled` and point workloads at `schedulerName: hami-scheduler` if you already run KAI Scheduler or Volcano.
+      - Do not run HAMi's device plugin next to the vendor GPU operator's device plugin on the same node - pick one owner for `nvidia.com/gpu`, `amd.com/gpu`, etc.
+
+      ## Package Details
+
+      * **Category:** `AI & GPU`
+      * **Type:** `helm`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `kube-system`
+      * **Helm repository:** `https://project-hami.github.io/HAMi`
+      * **Helm chart:** `hami/hami`
+
   - id: harbor
     name: Harbor
     version: Official Helm Chart
@@ -1997,6 +2139,42 @@ apps:
       * **Default namespace:** `kafka`
       * **Helm repository:** `https://strimzi.io/charts`
       * **Helm chart:** `strimzi/strimzi-kafka-operator`
+
+  - id: kai-scheduler
+    name: KAI Scheduler
+    version: Official Helm Chart
+    category: AI & GPU
+    type: helm
+    description: NVIDIA's AI-aware scheduler - gang scheduling, queues with quotas, fair sharing, GPU fractions and topology-aware placement for training and inference.
+    defaultNamespace: kai-scheduler
+    suggests:
+      - node-feature-discovery
+      - prometheus
+    helmRepoName: kai-scheduler
+    helmRepoURL: oci://ghcr.io/kai-scheduler/kai-scheduler
+    helmChart: oci://ghcr.io/kai-scheduler/kai-scheduler/kai-scheduler
+    iconURL: https://github.com/kai-scheduler.png?size=512
+    iconColor: "#76B900"
+    readme: |
+      # KAI Scheduler
+
+      **KAI Scheduler** is NVIDIA's open-source Kubernetes scheduler for AI workloads: gang scheduling for distributed jobs, hierarchical queues with quotas and fair sharing, GPU fractioning, topology-aware placement and workload prioritization.
+
+      ## Good to know
+
+      - Installed from an OCI chart (`oci://ghcr.io/kai-scheduler/kai-scheduler/kai-scheduler`); no Helm repository index is involved.
+      - Pods opt in with `schedulerName: kai-scheduler` - KAI does not silently take over the default scheduler.
+      - Queue and quota objects are KAI CRDs; create them before submitting large training jobs.
+      - Pairs well with Node Feature Discovery for GPU topology labels and with a GPU sharing stack (HAMi in `HamiCore` mode) when GPUs must be shared.
+
+      ## Package Details
+
+      * **Category:** `AI & GPU`
+      * **Type:** `helm`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `kai-scheduler`
+      * **Helm repository:** `oci://ghcr.io/kai-scheduler/kai-scheduler`
+      * **Helm chart:** `oci://ghcr.io/kai-scheduler/kai-scheduler/kai-scheduler`
 
   - id: keda
     name: KEDA
@@ -2342,6 +2520,40 @@ apps:
       * **Default namespace:** `kubescape`
       * **Helm repository:** `https://kubescape.github.io/helm-charts`
       * **Helm chart:** `kubescape/kubescape-operator`
+
+  - id: kueue
+    name: Kueue
+    version: Official Helm Chart
+    category: AI & GPU
+    type: helm
+    description: Kubernetes job queueing and quota management - ClusterQueues, LocalQueues and ResourceFlavors admit batch, AI and serving workloads when capacity is available.
+    defaultNamespace: kueue-system
+    suggests:
+      - prometheus
+    helmRepoName: kueue
+    helmRepoURL: oci://registry.k8s.io/kueue/charts
+    helmChart: oci://registry.k8s.io/kueue/charts/kueue
+    iconURL: https://github.com/kubernetes-sigs.png?size=512
+    iconColor: "#326CE5"
+    readme: |
+      # Kueue
+
+      **Kueue** is the Kubernetes-native job queueing layer: it holds Jobs, JobSets, RayJobs, Kubeflow jobs and plain Pods until a ClusterQueue has quota for them, then admits them. LocalQueues map namespaces onto shared ClusterQueues, and ResourceFlavors describe the available capacity.
+
+      ## Good to know
+
+      - Install it, define `ResourceFlavor`, `ClusterQueue` and `LocalQueue` objects, then label workloads with `kueue.x-k8s.io/queue-name` to opt in.
+      - It complements a scheduler instead of replacing it: Kueue decides *when* a job may start, the scheduler decides *where* its Pods run.
+      - `enablePrometheus: true` in the values exposes controller metrics; the chart can also use cert-manager for its webhook certificates.
+
+      ## Package Details
+
+      * **Category:** `AI & GPU`
+      * **Type:** `helm`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `kueue-system`
+      * **Helm repository:** `oci://registry.k8s.io/kueue/charts`
+      * **Helm chart:** `oci://registry.k8s.io/kueue/charts/kueue`
 
   - id: kured
     name: Kured
@@ -2923,6 +3135,90 @@ apps:
       * **Helm repository:** `https://charts.bitnami.com/bitnami`
       * **Helm chart:** `bitnami/mysql`
 
+  - id: intel-device-plugins-operator
+    name: Intel Device Plugins Operator
+    version: Official Helm Chart
+    category: AI & GPU
+    type: gpu
+    description: Intel Device Plugins Operator - manages the Intel GPU, QAT, DSA, IAA, SGX, NPU and DLB device plugins; this entry enables the GPU plugin.
+    defaultNamespace: intel-device-plugins-operator
+    requires:
+      - cert-manager
+      - intel-xpumd
+    suggests:
+      - prometheus
+    helmRepoName: intel-gpu
+    helmRepoURL: https://intel.github.io/helm-charts
+    helmChart: intel-gpu/intel-device-plugins-operator
+    iconURL: https://github.com/intel.png?size=512
+    iconColor: "#0071C5"
+    values: |
+      # Enable the GPU device plugin (i915 / xe). Other devices (qat, dsa, iaa,
+      # sgx, npu, dlb) can be added here the same way when their hardware exists.
+      manager:
+        devices:
+          gpu: true
+    readme: |
+      # Intel Device Plugins Operator
+
+      **Intel Device Plugins Operator** installs the Intel device plugin operator, which then deploys the per-device plugins as CRs. This entry turns on the GPU plugin, so Intel integrated and discrete GPUs are advertised as `gpu.intel.com/i915` (and the xe resource on newer kernels).
+
+      ## Good to know
+
+      - Needs **cert-manager** for its webhooks; HarborMaster installs it first.
+      - Also pulls in the **Intel XPUM Daemon** (`intel-xpumd`) so GPU telemetry is exported automatically.
+      - Install it on clusters whose GPU nodes come from an Intel-capable drydock (`vendor: intel` in the worker pool's GPU section).
+      - Only the GPU device is enabled by default. Add `qat`, `dsa`, `iaa`, `sgx`, `npu` or `dlb` under `manager.devices` when that hardware exists.
+      - The operator chart ships the CRDs; later upgrades do not update CRDs automatically.
+      - GPU workloads request `gpu.intel.com/*` resources. Node Feature Discovery labels the nodes (`intel.feature.node.kubernetes.io/gpu`), which the plugin's node selector uses.
+
+      ## Package Details
+
+      * **Category:** `AI & GPU`
+      * **Type:** `gpu`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `intel-device-plugins-operator`
+      * **Helm repository:** `https://intel.github.io/helm-charts`
+      * **Helm chart:** `intel-gpu/intel-device-plugins-operator`
+
+  - id: intel-xpumd
+    name: Intel XPUM Daemon
+    version: Official Helm Chart
+    category: AI & GPU
+    type: helm
+    description: Intel XPU Manager daemon - exports Intel GPU utilization, memory, temperature and power metrics for the HarborMaster GPU telemetry card.
+    defaultNamespace: intel-xpumd
+    helmRepoName: intel-xpumd
+    helmRepoURL: oci://ghcr.io/intel/xpumanager/charts
+    helmChart: oci://ghcr.io/intel/xpumanager/charts/xpumd
+    iconURL: https://github.com/intel.png?size=512
+    iconColor: "#0071C5"
+    values: |
+      # Request Intel GPU monitoring access through the GPU device plugin
+      # (gpu.intel.com/monitoring); the Intel device plugins operator
+      # enables the plugin's monitoring resource.
+      gpuAccess: plugin
+    readme: |
+      # Intel XPUM Daemon
+
+      **Intel XPUM Daemon** (xpumd) is Intel's GPU telemetry collector. It reads Intel GPU telemetry through the Level-Zero Sysman API and serves it as Prometheus metrics on port 8080, which HarborMaster scrapes through the apiserver pod proxy for the cluster GPU telemetry card.
+
+      ## Good to know
+
+      - Installed automatically as a requirement of the **Intel Device Plugins Operator** entry; no GPU operator selection is needed.
+      - Requests the GPU plugin monitoring resource (`gpuAccess: plugin`), so the Intel GPU device plugin must be running on the GPU nodes.
+      - Serves utilization, memory used/total, temperature and power; HarborMaster normalizes them alongside NVIDIA DCGM and AMD device-metrics-exporter samples.
+      - Each vendor's exporter is a required app of its GPU operator: `dcgm-exporter` for NVIDIA, `amd-device-metrics-exporter` for AMD and this daemon for Intel GPUs.
+
+      ## Package Details
+
+      * **Category:** `AI & GPU`
+      * **Type:** `helm`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `intel-xpumd`
+      * **Helm repository:** `oci://ghcr.io/intel/xpumanager/charts`
+      * **Helm chart:** `oci://ghcr.io/intel/xpumanager/charts/xpumd`
+
   - id: nats
     name: NATS
     version: Official Helm Chart
@@ -3116,6 +3412,76 @@ apps:
       * **Default namespace:** `opentelemetry`
       * **Helm repository:** `https://open-telemetry.github.io/opentelemetry-helm-charts`
       * **Helm chart:** `opentelemetry/opentelemetry-collector`
+
+  - id: node-feature-discovery
+    name: Node Feature Discovery
+    version: Official Helm Chart
+    category: Cluster Ops
+    type: helm
+    description: Detects hardware and software features on each node (GPUs, CPU flags, kernel modules) and publishes them as node labels for scheduling and device plugins.
+    defaultNamespace: node-feature-discovery
+    helmRepoName: nfd
+    helmRepoURL: https://kubernetes-sigs.github.io/node-feature-discovery/charts
+    helmChart: nfd/node-feature-discovery
+    iconURL: https://github.com/kubernetes-sigs.png?size=512
+    iconColor: "#326CE5"
+    readme: |
+      # Node Feature Discovery
+
+      **Node Feature Discovery (NFD)** inspects every node and labels it with the hardware and software it actually has - GPU vendor and model, CPU feature flags, kernel modules, PCI devices and OS details. Schedulers and device plugins consume those labels instead of guessing.
+
+      ## Good to know
+
+      - The vendor GPU operators (NVIDIA, AMD, Intel) already bundle NFD; install this standalone entry only when you need discovery without a GPU operator, or want to own its configuration.
+      - Labels are namespaced under `feature.node.kubernetes.io/` by default; use `nodeSelector`/`affinity` or NodeFeatureRules to target GPU nodes.
+      - The worker DaemonSet must run on every node, including tainted GPU workers - check its tolerations when the GPU pool taints nodes.
+
+      ## Package Details
+
+      * **Category:** `Cluster Ops`
+      * **Type:** `helm`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `node-feature-discovery`
+      * **Helm repository:** `https://kubernetes-sigs.github.io/node-feature-discovery/charts`
+      * **Helm chart:** `nfd/node-feature-discovery`
+
+  - id: nvidia-gpu-operator
+    name: NVIDIA GPU Operator
+    version: Official Helm Chart
+    category: AI & GPU
+    type: gpu
+    description: NVIDIA GPU Operator - manages the NVIDIA driver, container toolkit, device plugin, DCGM metrics and node feature discovery for CUDA GPUs.
+    defaultNamespace: gpu-operator
+    requires:
+      - dcgm-exporter
+    suggests:
+      - prometheus
+    helmRepoName: nvidia-gpu
+    helmRepoURL: https://helm.ngc.nvidia.com/nvidia
+    helmChart: nvidia-gpu/gpu-operator
+    iconURL: https://github.com/NVIDIA.png?size=512
+    iconColor: "#76B900"
+    readme: |
+      # NVIDIA GPU Operator
+
+      **NVIDIA GPU Operator** deploys and manages the whole NVIDIA software stack on Kubernetes: the GPU driver (as a container when the node has none), the container toolkit, the device plugin that advertises `nvidia.com/gpu`, DCGM metrics export and node feature discovery.
+
+      ## Good to know
+
+      - Install it on clusters whose GPU nodes come from an NVIDIA-capable drydock (`vendor: nvidia` in the worker pool's GPU section).
+      - On nodes that already have a driver installed, set `driver.enabled=false` in the values so the operator does not try to build one.
+      - The operator chart needs the node kernel headers when it installs the driver; pre-built driver images cover common distributions.
+      - GPU workloads request `nvidia.com/gpu`, so the HarborMaster GPU count/labels line up with what the device plugin advertises.
+      - The metrics service feeds Prometheus when it is installed.
+
+      ## Package Details
+
+      * **Category:** `AI & GPU`
+      * **Type:** `gpu`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `gpu-operator`
+      * **Helm repository:** `https://helm.ngc.nvidia.com/nvidia`
+      * **Helm chart:** `nvidia-gpu/gpu-operator`
 
   - id: postgresql
     name: PostgreSQL
@@ -3807,6 +4173,40 @@ apps:
       * **Default namespace:** `vpa`
       * **Helm repository:** `https://charts.fairwinds.com/stable`
       * **Helm chart:** `fairwinds-stable/vpa`
+
+  - id: volcano
+    name: Volcano
+    version: Official Helm Chart
+    category: AI & GPU
+    type: helm
+    description: CNCF batch scheduler for AI, big data and HPC - gang scheduling, queue fairness, job plugins (PyTorch, TensorFlow, MPI, Spark) and GPU sharing.
+    defaultNamespace: volcano-system
+    suggests:
+      - prometheus
+    helmRepoName: volcano
+    helmRepoURL: https://volcano-sh.github.io/helm-charts
+    helmChart: volcano/volcano
+    iconURL: https://github.com/volcano-sh.png?size=512
+    iconColor: "#1F78D1"
+    readme: |
+      # Volcano
+
+      **Volcano** is a CNCF batch scheduler built for AI, big data and HPC: gang scheduling (all Pods of a job or none), queue-based fair sharing, job plugins for PyTorch/TensorFlow/MPI/Spark, and GPU sharing with device memory.
+
+      ## Good to know
+
+      - Installs its own scheduler, controllers and admission webhooks; workloads opt in with `schedulerName: volcano` (the `VolcanoJob` CR uses it automatically).
+      - Pairs with Kueue when job admission/quota should be decided before Volcano schedules the Pods.
+      - Choose Volcano *or* KAI Scheduler as the GPU batch scheduler - running both is possible but only one should own a given workload's `schedulerName`.
+
+      ## Package Details
+
+      * **Category:** `AI & GPU`
+      * **Type:** `helm`
+      * **Version:** `Official Helm Chart`
+      * **Default namespace:** `volcano-system`
+      * **Helm repository:** `https://volcano-sh.github.io/helm-charts`
+      * **Helm chart:** `volcano/volcano`
 
   - id: zitadel
     name: Zitadel (OIDC Provider)
