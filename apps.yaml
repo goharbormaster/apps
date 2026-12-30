@@ -2701,6 +2701,11 @@ apps:
     helmChart: containeroo/local-path-provisioner
     iconURL: https://github.com/rancher.png?size=512
     iconColor: "#4E9A06"
+    values: |
+      # Make local-path the cluster default so PVCs without a
+      # storageClassName bind instead of staying Pending.
+      storageClass:
+        defaultClass: true
     readme: |
       # Local Path Provisioner
 
@@ -2708,10 +2713,10 @@ apps:
 
       ## Good to know
 
-      - To make it the cluster default StorageClass, annotate it after install:
+      - HarborMaster installs it as the cluster default StorageClass (`storageClass.defaultClass: true`), so PVCs without a storage class bind. If another driver is already the default, remove the annotation from one of them:
 
       ```bash
-      kubectl patch storageclass local-path -p '{"metadata": {"annotations": {"storageclass.kubernetes.io/is-default-class": "true"}}}'
+      kubectl patch storageclass longhorn -p '{"metadata": {"annotations": {"storageclass.kubernetes.io/is-default-class": "false"}}}'
       ```
 
       - This entry uses the community containeroo chart mirror (Rancher publishes the chart in its Git repo / OCI, not a classic Helm repo index): the provisioner image is Rancher's official `rancher/local-path-provisioner`.
@@ -2972,6 +2977,15 @@ apps:
     iconURL: https://github.com/minio.png?size=512
     iconColor: "#C72E49"
     values: |
+      # MinIO stopped publishing community images (quay.io and Docker Hub
+      # are gone); Silo is its API-compatible community continuation.
+      image:
+        repository: docker.io/pgsty/silo
+        tag: RELEASE.2026-12-26T00-00-00Z
+      mcImage:
+        repository: docker.io/pgsty/mc
+        tag: RELEASE.2026-12-26T00-00-00Z
+
       mode: standalone
       replicas: 1
 
@@ -3008,6 +3022,7 @@ apps:
       ## Good to know
 
       - HarborMaster's defaults: root user `admin` / password `Mn9!oS4$kR2x` (**change them immediately**), standalone mode with 20 Gi of persistence.
+      - MinIO no longer publishes community container images, so the catalog installs `pgsty/silo` (its API-compatible community continuation) with `pgsty/mc`, both pinned - override `image` / `mcImage` to use another registry or mirror.
       - It needs a default StorageClass: the catalog's CSI storage drivers (Longhorn, OpenEBS, local-path, Rook-Ceph, TopoLVM, Democratic CSI, NFS, SMB) all satisfy the requirement and the first available one is auto-installed when none is present.
       - Use `mode: distributed` only with one PVC per replica and 4+ drives - standalone is fine for a lab.
       - The console is a separate service (`minio-console`); create the buckets Velero/Loki/Tempo need plus an access key for them.
