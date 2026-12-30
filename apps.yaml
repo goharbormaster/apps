@@ -4074,14 +4074,67 @@ apps:
     helmChart: vmware-tanzu/velero
     iconURL: https://raw.githubusercontent.com/vmware-tanzu/velero/HEAD/site/content/docs/main/img/velero.png
     iconColor: "#6C3483"
+    values: |
+      initContainers:
+        - name: velero-plugin-for-aws
+          image: velero/velero-plugin-for-aws:v1.13.1
+          imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - mountPath: /target
+              name: plugins
+
+      configuration:
+        backupStorageLocation:
+          - name: default
+            provider: aws
+            bucket: {{ .Fields.bucket | quote }}
+            default: true
+            config:
+              region: {{ .Fields.region | quote }}
+              s3ForcePathStyle: "true"
+              s3Url: {{ .Fields.s3Url | quote }}
+        defaultVolumesToFsBackup: true
+
+      credentials:
+        useSecret: true
+        secretContents:
+          cloud: |
+            [default]
+            aws_access_key_id={{ .Fields.accessKey }}
+            aws_secret_access_key={{ .Fields.secretKey }}
+
+      snapshotsEnabled: false
+      deployNodeAgent: true
+    fields:
+      - key: s3Url
+        label: S3 endpoint URL
+        type: text
+        default: http://minio.minio.svc.cluster.local:9000
+      - key: bucket
+        label: Bucket
+        type: text
+        default: velero
+      - key: region
+        label: Region
+        type: text
+        default: minio
+      - key: accessKey
+        label: Access key
+        type: text
+        default: admin
+      - key: secretKey
+        label: Secret key
+        type: password
+        default: "Mn9!oS4$kR2x"
     readme: |
       # Velero
 
-      **Velero** backs up cluster state (via the Kubernetes API) and persistent volumes (via CSI/native snapshots or file-system backup) and can restore them into the same cluster or a different one — disaster recovery and cluster migration in one tool.
+      **Velero** backs up cluster state (via the Kubernetes API) and persistent volumes (via CSI/native snapshots or file-system backup) and can restore them into the same cluster or a different one - disaster recovery and cluster migration in one tool.
 
       ## Good to know
 
-      - Configure a **backup storage location** in the install values (S3/MinIO/GCS/Azure bucket + credentials, region, and the matching plugin in `initContainers`). The default install starts the Velero server with the AWS plugin init container but no bucket configured, so backups stay pending until storage is set.
+      - The defaults point at the in-cluster **MinIO** (`http://minio.minio.svc.cluster.local:9000`, bucket `velero`, `admin` / `Mn9!oS4$kR2x`) so a backup works right after install - change the endpoint, bucket and keys in the install values for external S3. Velero creates the bucket if it does not exist.
+      - Volume backups use **file-system backup** (node-agent), which works on any storage; snapshot-based backups need the Snapshot Controller and a CSI driver with the snapshotter sidecar (set `snapshotsEnabled` in the values and configure a `VolumeSnapshotLocation`).
       - Snapshot-based volume backups need the **Snapshot Controller** (and a CSI driver with the snapshotter sidecar); file-system backup (pod volume) works without it.
       - Create `Schedule`/`Backup` CRs after install; restore with `velero restore create --from-backup <name>`.
 
