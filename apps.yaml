@@ -4067,6 +4067,8 @@ apps:
     type: helm
     description: Backup and restore for cluster resources and persistent volumes — schedule backups, snapshot volumes, and restore into the same or another cluster.
     defaultNamespace: velero
+    requires:
+      - minio
     suggests:
       - longhorn
     helmRepoName: vmware-tanzu
@@ -4133,7 +4135,7 @@ apps:
 
       ## Good to know
 
-      - The defaults point at the in-cluster **MinIO** (`http://minio.minio.svc.cluster.local:9000`, bucket `velero`, `admin` / `Mn9!oS4$kR2x`) so a backup works right after install - change the endpoint, bucket and keys in the install values for external S3. Velero creates the bucket if it does not exist.
+      - The catalog entry **requires MinIO** (auto-installed first when you install Velero from the Apps tab) and its defaults point at it - `http://minio.minio.svc.cluster.local:9000`, bucket `velero`, `admin` / `Mn9!oS4$kR2x` - so a backup works right after install. Change the endpoint, bucket and keys in the install values for external S3. Velero creates the bucket if it does not exist.
       - Volume backups use **file-system backup** (node-agent), which works on any storage; snapshot-based backups need the Snapshot Controller and a CSI driver with the snapshotter sidecar (set `snapshotsEnabled` in the values and configure a `VolumeSnapshotLocation`).
       - Snapshot-based volume backups need the **Snapshot Controller** (and a CSI driver with the snapshotter sidecar); file-system backup (pod volume) works without it.
       - Create `Schedule`/`Backup` CRs after install; restore with `velero restore create --from-backup <name>`.
