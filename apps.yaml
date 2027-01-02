@@ -2701,6 +2701,11 @@ apps:
     helmChart: containeroo/local-path-provisioner
     iconURL: https://github.com/rancher.png?size=512
     iconColor: "#4E9A06"
+    values: |
+      # Make local-path the cluster default so PVCs without a
+      # storageClassName bind instead of staying Pending.
+      storageClass:
+        defaultClass: true
     readme: |
       # Local Path Provisioner
 
@@ -2708,10 +2713,10 @@ apps:
 
       ## Good to know
 
-      - To make it the cluster default StorageClass, annotate it after install:
+      - HarborMaster installs it as the cluster default StorageClass (`storageClass.defaultClass: true`), so PVCs without a storage class bind. If another driver is already the default, remove the annotation from one of them:
 
       ```bash
-      kubectl patch storageclass local-path -p '{"metadata": {"annotations": {"storageclass.kubernetes.io/is-default-class": "true"}}}'
+      kubectl patch storageclass longhorn -p '{"metadata": {"annotations": {"storageclass.kubernetes.io/is-default-class": "false"}}}'
       ```
 
       - This entry uses the community containeroo chart mirror (Rancher publishes the chart in its Git repo / OCI, not a classic Helm repo index): the provisioner image is Rancher's official `rancher/local-path-provisioner`.
@@ -2962,6 +2967,8 @@ apps:
     type: helm
     description: S3-compatible object storage - the bucket backend for Velero backups, Loki/Tempo chunks and anything else that speaks the S3 API.
     defaultNamespace: minio
+    requires:
+      - longhorn|openebs|local-path-provisioner|rook-ceph|topolvm|democratic-csi|csi-driver-nfs|csi-driver-smb
     suggests:
       - velero
     helmRepoName: minio
@@ -2970,8 +2977,22 @@ apps:
     iconURL: https://github.com/minio.png?size=512
     iconColor: "#C72E49"
     values: |
+      # MinIO stopped publishing community images (quay.io and Docker Hub
+      # are gone); Silo is its API-compatible community continuation.
+      image:
+        repository: docker.io/pgsty/silo
+        tag: RELEASE.2026-12-26T00-00-00Z
+      mcImage:
+        repository: docker.io/pgsty/mc
+        tag: RELEASE.2026-12-26T00-00-00Z
+
       mode: standalone
       replicas: 1
+
+      # Velero's default backup storage location targets this bucket.
+      buckets:
+        - name: velero
+          policy: none
 
       rootUser: {{ .Fields.rootUser | quote }}
       rootPassword: {{ .Fields.rootPassword | quote }}
@@ -3006,8 +3027,10 @@ apps:
       ## Good to know
 
       - HarborMaster's defaults: root user `admin` / password `Mn9!oS4$kR2x` (**change them immediately**), standalone mode with 20 Gi of persistence.
+      - MinIO no longer publishes community container images, so the catalog installs `pgsty/silo` (its API-compatible community continuation) with `pgsty/mc`, both pinned - override `image` / `mcImage` to use another registry or mirror.
+      - It needs a default StorageClass: the catalog's CSI storage drivers (Longhorn, OpenEBS, local-path, Rook-Ceph, TopoLVM, Democratic CSI, NFS, SMB) all satisfy the requirement and the first available one is auto-installed when none is present.
       - Use `mode: distributed` only with one PVC per replica and 4+ drives - standalone is fine for a lab.
-      - The console is a separate service (`minio-console`); create the buckets Velero/Loki/Tempo need plus an access key for them.
+      - The console is a separate service (`minio-console`); the `velero` bucket is created automatically, create other buckets (Loki/Tempo) and access keys there.
 
       ## How to install
 
@@ -4067,6 +4090,8 @@ apps:
     type: helm
     description: Backup and restore for cluster resources and persistent volumes — schedule backups, snapshot volumes, and restore into the same or another cluster.
     defaultNamespace: velero
+    requires:
+      - minio
     suggests:
       - longhorn
     helmRepoName: vmware-tanzu
@@ -4074,14 +4099,67 @@ apps:
     helmChart: vmware-tanzu/velero
     iconURL: https://raw.githubusercontent.com/vmware-tanzu/velero/HEAD/site/content/docs/main/img/velero.png
     iconColor: "#6C3483"
+    values: |
+      initContainers:
+        - name: velero-plugin-for-aws
+          image: velero/velero-plugin-for-aws:v1.13.1
+          imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - mountPath: /target
+              name: plugins
+
+      configuration:
+        backupStorageLocation:
+          - name: default
+            provider: aws
+            bucket: {{ .Fields.bucket | quote }}
+            default: true
+            config:
+              region: {{ .Fields.region | quote }}
+              s3ForcePathStyle: "true"
+              s3Url: {{ .Fields.s3Url | quote }}
+        defaultVolumesToFsBackup: true
+
+      credentials:
+        useSecret: true
+        secretContents:
+          cloud: |
+            [default]
+            aws_access_key_id={{ .Fields.accessKey }}
+            aws_secret_access_key={{ .Fields.secretKey }}
+
+      snapshotsEnabled: false
+      deployNodeAgent: true
+    fields:
+      - key: s3Url
+        label: S3 endpoint URL
+        type: text
+        default: http://minio.minio.svc.cluster.local:9000
+      - key: bucket
+        label: Bucket
+        type: text
+        default: velero
+      - key: region
+        label: Region
+        type: text
+        default: minio
+      - key: accessKey
+        label: Access key
+        type: text
+        default: admin
+      - key: secretKey
+        label: Secret key
+        type: password
+        default: "Mn9!oS4$kR2x"
     readme: |
       # Velero
 
-      **Velero** backs up cluster state (via the Kubernetes API) and persistent volumes (via CSI/native snapshots or file-system backup) and can restore them into the same cluster or a different one — disaster recovery and cluster migration in one tool.
+      **Velero** backs up cluster state (via the Kubernetes API) and persistent volumes (via CSI/native snapshots or file-system backup) and can restore them into the same cluster or a different one - disaster recovery and cluster migration in one tool.
 
       ## Good to know
 
-      - Configure a **backup storage location** in the install values (S3/MinIO/GCS/Azure bucket + credentials, region, and the matching plugin in `initContainers`). The default install starts the Velero server with the AWS plugin init container but no bucket configured, so backups stay pending until storage is set.
+      - The catalog entry **requires MinIO** (auto-installed first when you install Velero from the Apps tab) and its defaults point at it - `http://minio.minio.svc.cluster.local:9000`, bucket `velero` (created by the MinIO install), `admin` / `Mn9!oS4$kR2x` - so a backup works right after install. Change the endpoint, bucket and keys in the install values for external S3.
+      - Volume backups use **file-system backup** (node-agent), which works on any storage; snapshot-based backups need the Snapshot Controller and a CSI driver with the snapshotter sidecar (set `snapshotsEnabled` in the values and configure a `VolumeSnapshotLocation`).
       - Snapshot-based volume backups need the **Snapshot Controller** (and a CSI driver with the snapshotter sidecar); file-system backup (pod volume) works without it.
       - Create `Schedule`/`Backup` CRs after install; restore with `velero restore create --from-backup <name>`.
 
